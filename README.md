@@ -31,6 +31,12 @@ npm run dev
 **Controls:** drag to look around, pinch or scroll to zoom, W/S zoom, A/D and Q/E turn, Space plays,
 C toggles constellations, F starts cinema mode, Esc leaves it.
 
+## Deploy
+
+`.github/workflows/pages.yml` tests and builds every push, and publishes the default branch to
+GitHub Pages. To switch publishing on, choose **Settings > Pages > Source: GitHub Actions**, then run
+the workflow once from the **Actions** tab.
+
 ## How accurate is it?
 
 Positions, brightnesses, colours and motions come from the
