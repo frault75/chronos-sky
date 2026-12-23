@@ -1,0 +1,681 @@
+{
+ "source": "HYG v4.1",
+ "count": 109401,
+ "stats": {
+  "droppedNoDistance": 10225,
+  "noRadialVelocity": 88388,
+  "speedCapped": 37
+ },
+ "constellations": [
+  {
+   "name": "Orion",
+   "abbr": "Ori",
+   "stars": [
+    65,
+    14,
+    471,
+    24,
+    49,
+    0,
+    47,
+    1,
+    86957,
+    57387,
+    20070,
+    111,
+    51,
+    444,
+    31796,
+    1633,
+    2609
+   ],
+   "lines": [
+    [
+     65,
+     14
+    ],
+    [
+     65,
+     471
+    ],
+    [
+     14,
+     471
+    ],
+    [
+     14,
+     24
+    ],
+    [
+     471,
+     49
+    ],
+    [
+     49,
+     0
+    ],
+    [
+     0,
+     24
+    ],
+    [
+     24,
+     47
+    ],
+    [
+     49,
+     1
+    ],
+    [
+     47,
+     1
+    ],
+    [
+     471,
+     86957
+    ],
+    [
+     57387,
+     20070
+    ],
+    [
+     20070,
+     86957
+    ],
+    [
+     86957,
+     111
+    ],
+    [
+     111,
+     51
+    ],
+    [
+     51,
+     444
+    ],
+    [
+     14,
+     31796
+    ],
+    [
+     31796,
+     1633
+    ],
+    [
+     1633,
+     2609
+    ]
+   ]
+  },
+  {
+   "name": "Ursa Major",
+   "abbr": "UMa",
+   "stars": [
+    5269,
+    24411,
+    23995,
+    46613,
+    13708,
+    19500,
+    8715
+   ],
+   "lines": [
+    [
+     5269,
+     24411
+    ],
+    [
+     24411,
+     23995
+    ],
+    [
+     23995,
+     46613
+    ],
+    [
+     46613,
+     5269
+    ],
+    [
+     46613,
+     13708
+    ],
+    [
+     13708,
+     19500
+    ],
+    [
+     19500,
+     8715
+    ]
+   ]
+  },
+  {
+   "name": "Cassiopeia",
+   "abbr": "Cas",
+   "stars": [
+    41915,
+    1438,
+    89,
+    21479,
+    1146
+   ],
+   "lines": [
+    [
+     41915,
+     1438
+    ],
+    [
+     1438,
+     89
+    ],
+    [
+     89,
+     21479
+    ],
+    [
+     21479,
+     1146
+    ]
+   ]
+  },
+  {
+   "name": "Crux",
+   "abbr": "Cru",
+   "stars": [
+    70,
+    9651,
+    198,
+    891
+   ],
+   "lines": [
+    [
+     70,
+     9651
+    ],
+    [
+     198,
+     891
+    ]
+   ]
+  },
+  {
+   "name": "Scorpius",
+   "abbr": "Sco",
+   "stars": [
+    406,
+    150,
+    207,
+    126,
+    19,
+    357,
+    34237,
+    393,
+    28181,
+    50836,
+    372,
+    11,
+    180,
+    39,
+    163
+   ],
+   "lines": [
+    [
+     406,
+     150
+    ],
+    [
+     150,
+     207
+    ],
+    [
+     150,
+     126
+    ],
+    [
+     126,
+     19
+    ],
+    [
+     19,
+     357
+    ],
+    [
+     357,
+     34237
+    ],
+    [
+     34237,
+     393
+    ],
+    [
+     393,
+     28181
+    ],
+    [
+     28181,
+     50836
+    ],
+    [
+     50836,
+     372
+    ],
+    [
+     372,
+     11
+    ],
+    [
+     11,
+     180
+    ],
+    [
+     180,
+     39
+    ],
+    [
+     39,
+     163
+    ]
+   ]
+  },
+  {
+   "name": "Taurus",
+   "abbr": "Tau",
+   "stars": [
+    8536,
+    18686,
+    20353,
+    23982,
+    21961,
+    539,
+    3298,
+    774
+   ],
+   "lines": [
+    [
+     8536,
+     18686
+    ],
+    [
+     18686,
+     20353
+    ],
+    [
+     20353,
+     23982
+    ],
+    [
+     23982,
+     21961
+    ],
+    [
+     8536,
+     539
+    ],
+    [
+     21961,
+     3298
+    ],
+    [
+     20353,
+     774
+    ]
+   ]
+  }
+ ],
+ "objects": [
+  {
+   "id": "sun",
+   "name": "Sun",
+   "kind": "star",
+   "index": 98690,
+   "position": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "velocity": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "distanceLy": 0.0,
+   "speedKms": 0.0,
+   "temperature": 5772,
+   "spectralType": "G2 V",
+   "ageMyr": null,
+   "note": "The origin of this map. It circles the Galaxy at about 230 km/s, so the dinosaurs died a quarter of a lap ago."
+  },
+  {
+   "id": "proxima",
+   "name": "Proxima Centauri",
+   "kind": "star",
+   "index": 109338,
+   "position": [
+    -0.474460055,
+    -0.363274287,
+    -1.156739093
+   ],
+   "velocity": [
+    -9.545758978,
+    22.655854339,
+    22.19929443
+   ],
+   "distanceLy": 4.246,
+   "speedKms": 32.4,
+   "temperature": 2990,
+   "spectralType": "M5.5 Ve",
+   "ageMyr": null,
+   "note": "The nearest star to the Sun, a red dwarf far too faint for the naked eye. It hosts at least one planet, in the temperate zone."
+  },
+  {
+   "id": "alpha-cen-a",
+   "name": "Alpha Centauri A",
+   "kind": "star",
+   "index": 95121,
+   "position": [
+    -0.497868912,
+    -0.416452474,
+    -1.163012561
+   ],
+   "velocity": [
+    -9.545758978,
+    22.655854339,
+    22.19929443
+   ],
+   "distanceLy": 4.344,
+   "speedKms": 32.4,
+   "temperature": 5790,
+   "spectralType": "G2 V",
+   "ageMyr": null,
+   "note": "A near twin of the Sun, in a triple system with Alpha Centauri B and Proxima. It is heading towards us."
+  },
+  {
+   "id": "sirius",
+   "name": "Sirius",
+   "kind": "star",
+   "index": 48663,
+   "position": [
+    -0.494340763,
+    2.476810029,
+    -0.758508868
+   ],
+   "velocity": [
+    9.528162262,
+    -12.073543251,
+    -12.211177017
+   ],
+   "distanceLy": 8.601,
+   "speedKms": 19.2,
+   "temperature": 9940,
+   "spectralType": "A1 V",
+   "ageMyr": null,
+   "note": "The brightest star in the night sky, mostly because it is close. A white dwarf the size of Earth orbits it."
+  },
+  {
+   "id": "vega",
+   "name": "Vega",
+   "kind": "star",
+   "index": 28754,
+   "position": [
+    0.960564275,
+    -5.908094593,
+    4.80979919
+   ],
+   "velocity": [
+    4.762733204,
+    17.338552185,
+    0.590541543
+   ],
+   "distanceLy": 25.045,
+   "speedKms": 17.6,
+   "temperature": 9600,
+   "spectralType": "A0 V",
+   "ageMyr": null,
+   "note": "Once the zero point of the magnitude scale. Earth's wobbling axis will make it the pole star again in about 12,000 years."
+  },
+  {
+   "id": "betelgeuse",
+   "name": "Betelgeuse",
+   "kind": "star",
+   "index": 14,
+   "position": [
+    3.189300586,
+    151.364200101,
+    19.682118912
+   ],
+   "velocity": [
+    -19.797638506,
+    20.683098439,
+    10.739972649
+   ],
+   "distanceLy": 497.949,
+   "speedKms": 29.9,
+   "temperature": 3600,
+   "spectralType": "M1-2 Ia-ab",
+   "ageMyr": 10,
+   "note": "In the Sun's place, this supergiant would swallow Mars. It should explode long before this slider reaches +2 million years."
+  },
+  {
+   "id": "rigel",
+   "name": "Rigel",
+   "kind": "star",
+   "index": 1,
+   "position": [
+    51.601060083,
+    256.70972432,
+    -37.740022096
+   ],
+   "velocity": [
+    1.817546636,
+    21.212631946,
+    -3.774740222
+   ],
+   "distanceLy": 862.848,
+   "speedKms": 21.1,
+   "temperature": 12100,
+   "spectralType": "B8 Ia",
+   "ageMyr": 8,
+   "note": "Orion's brightest star shines with tens of thousands of Suns. It is only about 8 million years old: no dinosaur ever saw it."
+  },
+  {
+   "id": "arcturus",
+   "name": "Arcturus",
+   "kind": "star",
+   "index": 13020,
+   "position": [
+    -8.823467258,
+    -5.932578195,
+    3.698952251
+   ],
+   "velocity": [
+    -59.045587179,
+    32.213317325,
+    -104.744442751
+   ],
+   "distanceLy": 36.717,
+   "speedKms": 121.7,
+   "temperature": 4290,
+   "spectralType": "K1.5 III",
+   "ageMyr": null,
+   "note": "An old giant slicing through the Galactic disc. It is almost at its closest to us and will fade from view as it leaves."
+  },
+  {
+   "id": "aldebaran",
+   "name": "Aldebaran",
+   "kind": "star",
+   "index": 8536,
+   "position": [
+    7.027053887,
+    18.287166827,
+    5.806522655
+   ],
+   "velocity": [
+    15.275171003,
+    57.090530677,
+    -2.146143012
+   ],
+   "distanceLy": 66.644,
+   "speedKms": 57.8,
+   "temperature": 3900,
+   "spectralType": "K5 III",
+   "ageMyr": null,
+   "note": "It only looks like a member of the Hyades: the cluster lies more than twice as far away."
+  },
+  {
+   "id": "antares",
+   "name": "Antares",
+   "kind": "star",
+   "index": 19,
+   "position": [
+    -58.542611655,
+    -140.307613641,
+    -75.574776768
+   ],
+   "velocity": [
+    -3.385347072,
+    13.604118719,
+    -15.741605315
+   ],
+   "distanceLy": 553.746,
+   "speedKms": 20.6,
+   "temperature": 3660,
+   "spectralType": "M1.5 Iab",
+   "ageMyr": 15,
+   "note": "The heart of Scorpius, a dying supergiant hundreds of times wider than the Sun. Its name means 'rival of Mars'."
+  },
+  {
+   "id": "polaris",
+   "name": "Polaris",
+   "kind": "star",
+   "index": 141,
+   "position": [
+    1.343252744,
+    1.047436234,
+    132.615061081
+   ],
+   "velocity": [
+    -11.707832586,
+    26.926063753,
+    -17.481623421
+   ],
+   "distanceLy": 432.568,
+   "speedKms": 33.4,
+   "temperature": 6015,
+   "spectralType": "F7 Ib",
+   "ageMyr": null,
+   "note": "The pole star, for now. It is also the nearest Cepheid, a pulsating star of the kind used to measure the Universe."
+  },
+  {
+   "id": "altair",
+   "name": "Altair",
+   "kind": "star",
+   "index": 63549,
+   "position": [
+    2.355574907,
+    -4.487504464,
+    0.790784926
+   ],
+   "velocity": [
+    -1.124493696,
+    30.865471998,
+    5.358118036
+   ],
+   "distanceLy": 16.73,
+   "speedKms": 30.7,
+   "temperature": 7600,
+   "spectralType": "A7 V",
+   "ageMyr": null,
+   "note": "It spins in about 9 hours, so fast that it bulges at the equator. The Sun takes about 25 days."
+  },
+  {
+   "id": "deneb",
+   "name": "Deneb",
+   "kind": "star",
+   "index": 2,
+   "position": [
+    197.250661598,
+    -232.113422984,
+    307.600864254
+   ],
+   "velocity": [
+    -1.331945344,
+    6.623352732,
+    -1.344490215
+   ],
+   "distanceLy": 1411.932,
+   "speedKms": 6.7,
+   "temperature": 8525,
+   "spectralType": "A2 Ia",
+   "ageMyr": 10,
+   "note": "One of the most distant bright stars. Its distance is poorly known: estimates run from 1,400 to 2,600 light-years."
+  },
+  {
+   "id": "barnard",
+   "name": "Barnard's Star",
+   "kind": "star",
+   "index": 109015,
+   "position": [
+    -0.017423916,
+    -1.821956533,
+    0.149587259
+   ],
+   "velocity": [
+    -5.955050391,
+    120.208205322,
+    82.28930785
+   ],
+   "distanceLy": 5.963,
+   "speedKms": 142.6,
+   "temperature": 3195,
+   "spectralType": "M4 V",
+   "ageMyr": null,
+   "note": "The fastest star in our sky crosses a Moon's width every 180 years. It will pass 3.8 light-years from us around AD 11,800."
+  },
+  {
+   "id": "voyager-1",
+   "name": "Voyager 1",
+   "kind": "probe",
+   "index": -1,
+   "position": [
+    -0.000166833,
+    -0.000784888,
+    0.000174956
+   ],
+   "velocity": [
+    -3.511024489,
+    -16.518071528,
+    3.681982172
+   ],
+   "distanceLy": 0.002679,
+   "speedKms": 16.9,
+   "temperature": null,
+   "spectralType": null,
+   "ageMyr": null,
+   "note": "The most distant human-made object, launched in 1977. At this speed it would need over 70,000 years to cover the distance to Proxima."
+  },
+  {
+   "id": "voyager-2",
+   "name": "Voyager 2",
+   "kind": "probe",
+   "index": -1,
+   "position": [
+    0.000183387,
+    -0.00029926,
+    -0.000591119
+   ],
+   "velocity": [
+    4.174093861,
+    -6.81150211,
+    -13.454535088
+   ],
+   "distanceLy": 0.002242,
+   "speedKms": 15.3,
+   "temperature": null,
+   "spectralType": null,
+   "ageMyr": null,
+   "note": "Launched in 1977, it is the only spacecraft to have visited Uranus and Neptune. It left the heliosphere in 2018."
+  }
+ ]
+}

@@ -1,0 +1,298 @@
+import { Camera } from './camera.ts';
+import { loadCatalog } from './data.ts';
+import type { Catalog, Constellation, SkyObject } from './data.ts';
+import { Labels } from './labels.ts';
+import { MAX_MYR, clamp, length3, lerp, myrToSlider, sliderToMyr, smootherstep, smoothstep } from './math.ts';
+import { PerfMonitor } from './perfMonitor.ts';
+import { FLOATS_PER_STAR, Renderer } from './renderer.ts';
+import type { FrameState } from './renderer.ts';
+import { ALL_CLASSES, Ui } from './ui.ts';
+import type { StoryId } from './ui.ts';
+
+const DEG = Math.PI / 180;
+/** Just outside the Solar System: the Sun is in the picture and the constellations look as from Earth. */
+const HOME_DISTANCE = 0.02;
+/** The gap between Orion and Taurus, so that the Sun covers neither. */
+const HOME_YAW = 77 * DEG;
+const HOME_PITCH = 11 * DEG;
+/** Aim this far above a constellation, because the Sun sits in the centre of the view. */
+const FIGURE_OFFSET = 10 * DEG;
+const DOCK_LIFT = 0.18;
+const CINEMA_DISTANCE = 320;
+const CINEMA_DRIFT = 0.035;
+
+const isTouch = matchMedia('(pointer: coarse)').matches;
+const MAX_PIXEL_RATIO = isTouch ? 1.5 : 2;
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+/** Scripted camera flights become quick cuts for people who asked for less motion. */
+const seconds = (s: number): number => (reducedMotion ? 0.01 : s);
+
+function start(catalog: Catalog): void {
+  const canvas = document.getElementById('sky') as HTMLCanvasElement;
+  const renderer = new Renderer(canvas, catalog.scene);
+  const perf = new PerfMonitor();
+  const byId = new Map(catalog.objects.map((o) => [o.id, o]));
+  const sun = byId.get('sun')!, proxima = byId.get('proxima')!;
+  const camera = new Camera(sun);
+  const figure = (abbr: string): Constellation => catalog.constellations.find((c) => c.abbr === abbr)!;
+  const orion = figure('Ori'), dipper = figure('UMa');
+
+  /** Distance from which an object fills a good part of a star sprite, about magnitude -2.5. */
+  const viewDistance = (o: SkyObject): number => {
+    if (o.kind === 'probe') return 1e-4;
+    if (o === sun) return HOME_DISTANCE;
+    return clamp(10 ** (1 + (-2.5 - catalog.floats[o.index * FLOATS_PER_STAR + 3]!) / 5), 0.002, 3);
+  };
+
+  let time = 0;
+  let playing = false;
+  let speed = 0.1;
+  let names = true;
+  let cinema = false;
+  let story: StoryId | null = null;
+  let resizeNeeded = true;
+
+  // Scripted time animation, in slider space so that it starts slowly around today.
+  let sweepFrom = 0, sweepTo = 0, sweepClock = 0, sweepLength = 0;
+  // The next camera move of a story, if any.
+  let cue: (() => void) | null = null;
+  let cueIn = 0;
+
+  const frame: FrameState = {
+    time: 0, viewProj: camera.matrix, eye: camera.eye, exposure: 0, classMask: ALL_CLASSES,
+    activeStars: catalog.count, pixelRatio: 1, lineOpacity: 0,
+    yaw: 0, pitch: 0, tanHalfFov: 1, lift: 0, glow: 1,
+  };
+
+  const sweep = (to: number, length: number): void => {
+    sweepFrom = myrToSlider(time);
+    sweepTo = myrToSlider(to);
+    sweepClock = 0;
+    sweepLength = length;
+    setPlaying(false);
+  };
+  const setPlaying = (on: boolean): void => {
+    playing = on;
+    ui.setPlaying(on);
+  };
+  const endStory = (): void => {
+    cue = null;
+    if (story) ui.setStory((story = null));
+  };
+  const stopSweep = (): void => {
+    sweepLength = 0;
+    endStory();
+  };
+  const after = (delay: number, run: () => void): void => {
+    cueIn = delay;
+    cue = run;
+  };
+  const goHome = (length: number): void => {
+    camera.flyTo(sun, HOME_DISTANCE, HOME_YAW, HOME_PITCH, seconds(length));
+  };
+
+  /** Look from the Sun at where a constellation's stars are at epoch `t`. */
+  const lookAtFigure = (c: Constellation, t: number, length: number): void => {
+    let x = 0, y = 0, z = 0;
+    for (const i of c.stars) {
+      const f = catalog.floats.subarray(i * FLOATS_PER_STAR, (i + 1) * FLOATS_PER_STAR);
+      const px = f[0]! + f[4]! * t, py = f[1]! + f[5]! * t, pz = f[2]! + f[6]! * t;
+      const d = Math.hypot(px, py, pz);
+      x += px / d;
+      y += py / d;
+      z += pz / d;
+    }
+    camera.flyTo(sun, HOME_DISTANCE, Math.atan2(y, x), Math.atan2(z, Math.hypot(x, y)) + FIGURE_OFFSET, seconds(length));
+  };
+
+  const setCinema = (on: boolean): void => {
+    if (on === cinema) return;
+    cinema = on;
+    ui.setCinema(on);
+    camera.drift = on ? CINEMA_DRIFT : 0;
+    camera.lift = on ? 0 : DOCK_LIFT;
+    cue = null;
+    ui.showHint(isTouch ? 'Tap to exit' : 'Click or press Esc to exit', on ? 2500 : 0);
+    // Pull back from the planetarium view: leaving the Sun is what breaks the constellations.
+    if (on && camera.distance < 2) {
+      camera.flyTo(camera.focus, CINEMA_DISTANCE, camera.yaw + 0.7, camera.pitch * 0.6 + 0.1, seconds(18));
+    }
+  };
+
+  const runStory = (id: StoryId): void => {
+    if (id === 'cinema') {
+      setCinema(!cinema); // keeps the current epoch and any running animation
+      return;
+    }
+    endStory();
+    closeCard();
+    story = id;
+    switch (id) {
+      case 'today':
+        goHome(3);
+        sweep(0, 3);
+        ui.setStory(id, 'From just outside the Solar System, Orion and Taurus look as they do from Earth.');
+        break;
+      case 'dinosaurs':
+        goHome(3);
+        sweep(-MAX_MYR, 13);
+        ui.setStory(id, 'Back to the last days of the dinosaurs.');
+        after(6, () => {
+          lookAtFigure(orion, -MAX_MYR, 6);
+          ui.setStory(id, 'Orion\u2019s stars, traced back in straight lines. Real orbits curve, and Betelgeuse and Rigel were not born yet.');
+        });
+        break;
+      case 'future':
+        time = 0;
+        lookAtFigure(dipper, 0.15, 2.5);
+        sweep(2, 20);
+        ui.setStory(id, 'The Big Dipper is close, so it goes first. The faint figure marks today\u2019s shape.');
+        after(10, () => {
+          goHome(6);
+          ui.setStory(id, 'Most of Orion is about ten times farther away, so it takes longer to come apart.');
+        });
+        break;
+      case 'proxima':
+        sweep(0, 2);
+        camera.flyTowards(proxima, viewDistance(proxima), seconds(9), 0);
+        ui.setStory(id, 'To the nearest star. Voyager 1 would need more than 70,000 years to cover this distance.');
+        // Then swing round until its two companions, Alpha Centauri A and B, come into view.
+        after(seconds(9), () => {
+          const a = proxima.position, b = byId.get('alpha-cen-a')!.position;
+          const x = b[0]! - a[0]!, y = b[1]! - a[1]!, z = b[2]! - a[2]!;
+          camera.flyTo(
+            proxima, viewDistance(proxima), Math.atan2(y, x) - 16 * DEG, Math.atan2(z, Math.hypot(x, y)) - 5 * DEG, seconds(7),
+          );
+          ui.setStory(id, 'A red dwarf in a triple system. The bright one is Alpha Centauri.');
+        });
+        break;
+    }
+  };
+
+  const labels = new Labels(document.getElementById('labels')!, catalog, (item) => openCard(item));
+  const openCard = (item: SkyObject | Constellation): void => {
+    labels.select(item);
+    ui.openCard(item, catalog.floats, time);
+  };
+  const closeCard = (): void => {
+    labels.select(null);
+    ui.closeCard();
+  };
+
+  const ui: Ui = new Ui({
+    scrub: (t) => {
+      stopSweep();
+      setPlaying(false);
+      time = t;
+    },
+    togglePlay: () => {
+      stopSweep();
+      if (!playing && time >= MAX_MYR) time = 0;
+      setPlaying(!playing);
+    },
+    setSpeed: (v) => { speed = v; },
+    setLines: (opacity) => { frame.lineOpacity = opacity; },
+    setNames: (on) => { names = on; },
+    setClassMask: (mask) => { frame.classMask = mask; },
+    story: runStory,
+    fly: (item) => {
+      endStory();
+      if ('lines' in item) lookAtFigure(item, time, 3);
+      else camera.flyTowards(item, viewDistance(item), seconds(6), time);
+    },
+    closeCard,
+  }, catalog);
+
+  camera.attach(canvas);
+  camera.onUserInput = () => {
+    cue = null; // the user is looking around: time may go on, the view is theirs
+  };
+  camera.onTap = () => {
+    if (cinema) setCinema(false);
+    else closeCard();
+  };
+  window.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    if (cinema) setCinema(false);
+    else closeCard();
+  });
+
+  window.addEventListener('resize', () => { resizeNeeded = true; });
+  // The pixel ratio also changes with browser zoom or a move to another monitor, which resizes too.
+  document.addEventListener('visibilitychange', () => perf.reset());
+
+  const applySize = (): void => {
+    resizeNeeded = false;
+    const width = canvas.clientWidth, height = canvas.clientHeight;
+    const ratio = Math.min(devicePixelRatio || 1, MAX_PIXEL_RATIO) * perf.resolutionScale;
+    camera.resize(width, height);
+    renderer.resize(Math.max(1, Math.round(width * ratio)), Math.max(1, Math.round(height * ratio)));
+    labels.setLayout(
+      document.querySelector('.epoch')!.getBoundingClientRect(), document.getElementById('stories')!.getBoundingClientRect().top,
+    );
+    frame.pixelRatio = ratio;
+    frame.activeStars = Math.round(catalog.count * perf.starFraction);
+  };
+
+  let last = performance.now();
+  let sinceStats = 1;
+
+  const tick = (now: number): void => {
+    requestAnimationFrame(tick);
+    const ms = now - last;
+    last = now;
+    const dt = clamp(ms / 1000, 0, 0.1);
+    if (perf.frame(ms) || resizeNeeded) applySize();
+
+    if (sweepLength > 0) {
+      sweepClock += dt;
+      time = sliderToMyr(lerp(sweepFrom, sweepTo, smootherstep(sweepClock / sweepLength)));
+      if (sweepClock >= sweepLength) sweepLength = 0;
+    } else if (playing) {
+      time = Math.min(time + speed * dt, MAX_MYR);
+      if (time >= MAX_MYR) setPlaying(false);
+    }
+    if (cue && (cueIn -= dt) <= 0) {
+      const run = cue;
+      cue = null;
+      run();
+    }
+
+    camera.update(dt, time);
+    frame.time = time;
+    frame.yaw = camera.yaw;
+    frame.pitch = camera.pitch;
+    frame.tanHalfFov = camera.tanHalfFov;
+    frame.lift = camera.liftNow;
+    // The glow is what the Galaxy looks like from around here, so it fades with distance.
+    frame.glow = 1 - smoothstep(1500, 6000, length3(camera.eye[0]!, camera.eye[1]!, camera.eye[2]!));
+    // Long exposure: as the eye backs away or the neighbourhood disperses, the remaining stars
+    // are farther off. Raise the magnitude limit so that they stay visible.
+    frame.exposure = 4 * Math.log10(1 + length3(camera.distance, 28 * time, 0) / 60);
+    renderer.render(frame);
+
+    if (!cinema) labels.update(camera, time, frame.exposure, names, names && frame.lineOpacity > 0);
+    ui.showTime(time, ui.scrubbing);
+    sinceStats += dt;
+    if (sinceStats > 0.3) {
+      sinceStats = 0;
+      ui.showStats(perf.fps, frame.activeStars);
+      ui.refreshCard(time);
+    }
+  };
+
+  camera.flyTo(sun, HOME_DISTANCE, HOME_YAW, HOME_PITCH, 0.001);
+  camera.lift = camera.liftNow = DOCK_LIFT;
+  requestAnimationFrame((now) => {
+    last = now;
+    tick(now);
+    document.body.classList.remove('loading');
+  });
+}
+
+const bar = document.getElementById('loader-bar') as HTMLProgressElement;
+loadCatalog((f) => { bar.value = f; }).then(start).catch((err: unknown) => {
+  console.error(err);
+  bar.hidden = true;
+  document.getElementById('loader-text')!.textContent = err instanceof Error ? err.message : String(err);
+});
