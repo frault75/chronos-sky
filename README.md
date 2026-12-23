@@ -4,7 +4,7 @@
 scrub time from 65 million years ago to 65 million years ahead. Orion and the Big Dipper bend,
 stretch and come apart as every star follows its own path.
 
-![Orion today and in two million years](docs/orion.jpg)
+![Orion today and in 700,000 years](docs/orion.jpg)
 
 Strict TypeScript, native WebGL 2 and Vite. No runtime dependencies: about 12 kB of JavaScript
 (gzipped) plus 3.5 MB of star data.
@@ -56,14 +56,18 @@ result with these limits in mind:
   velocity columns are wrong for a few stars. Alpha Centauri, Proxima and Barnard's Star use newer
   published values; see the comments in `scripts/prepare_data.py`.
 - Brightness follows real apparent magnitudes, with a longer "exposure" when you are far out in
-  space or time. Star colours are slightly exaggerated. The faint Milky Way glow is a simple model,
-  not data.
+  space or time. Star colours are slightly exaggerated. The Milky Way in the background is a procedural
+  model, not data.
 
 ## How it works
 
 - `public/stars.bin` holds 32 bytes per star: `x, y, z, absolute magnitude` and
   `vx, vy, vz, temperature`. Motion is computed on the GPU, so time travel costs nothing extra.
-- Constellation lines index straight into the same buffer, so they always meet their stars.
+- Constellation lines are glowing quads that evolve with the same formula as their stars. They turn
+  from blue to red as they stretch away from today's shape, as seen from the Sun.
+- Trails show where each star was a fraction of a second earlier. They are computed on the GPU too,
+  and also react to the camera's own flight.
+- The Milky Way is drawn once into a panorama at startup, so it costs one texture read per pixel.
 - Coordinates are relative to the camera, which keeps float precision from 2 au to 12,000 parsecs.
 - Stars are sorted by luminosity, so drawing fewer of them drops the faintest first. Stars visible
   to the naked eye from Earth are always drawn.

@@ -146,6 +146,11 @@ export class Ui {
     this.play.setAttribute('aria-label', playing ? 'Pause' : 'Play');
   }
 
+  /** A caption without a story button, for the opening. */
+  setCaption(text: string): void {
+    this.setStory(null, text);
+  }
+
   setStory(id: StoryId | null, caption = ''): void {
     this.storyCaption = caption;
     for (const b of this.stories) {

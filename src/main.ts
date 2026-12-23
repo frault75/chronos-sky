@@ -2,7 +2,7 @@ import { Camera } from './camera.ts';
 import { loadCatalog } from './data.ts';
 import type { Catalog, Constellation, SkyObject } from './data.ts';
 import { Labels } from './labels.ts';
-import { MAX_MYR, clamp, length3, lerp, myrToSlider, sliderToMyr, smootherstep, smoothstep } from './math.ts';
+import { MAX_MYR, clamp, length3, lerp, myrToSlider, sliderToMyr, smootherstep, smoothstep, vec3 } from './math.ts';
 import { PerfMonitor } from './perfMonitor.ts';
 import { FLOATS_PER_STAR, Renderer } from './renderer.ts';
 import type { FrameState } from './renderer.ts';
@@ -19,6 +19,9 @@ const HOME_PITCH = 11 * DEG;
 const FIGURE_OFFSET = 10 * DEG;
 const DOCK_LIFT = 0.18;
 const CINEMA_DISTANCE = 320;
+/** How much motion the trails show, in seconds of screen time. */
+const TRAIL_SECONDS = 0.4;
+const WARP_SECONDS = 0.12;
 const CINEMA_DRIFT = 0.035;
 
 const isTouch = matchMedia('(pointer: coarse)').matches;
@@ -50,6 +53,7 @@ function start(catalog: Catalog): void {
   let names = true;
   let cinema = false;
   let story: StoryId | null = null;
+  let opening = false;
   let resizeNeeded = true;
 
   // Scripted time animation, in slider space so that it starts slowly around today.
@@ -61,7 +65,7 @@ function start(catalog: Catalog): void {
   const frame: FrameState = {
     time: 0, viewProj: camera.matrix, eye: camera.eye, exposure: 0, classMask: ALL_CLASSES,
     activeStars: catalog.count, pixelRatio: 1, lineOpacity: 0,
-    yaw: 0, pitch: 0, tanHalfFov: 1, lift: 0, glow: 1,
+    yaw: 0, pitch: 0, tanHalfFov: 1, lift: 0, glow: 1, trail: 0, eyeTravel: vec3(),
   };
 
   const sweep = (to: number, length: number): void => {
@@ -77,7 +81,8 @@ function start(catalog: Catalog): void {
   };
   const endStory = (): void => {
     cue = null;
-    if (story) ui.setStory((story = null));
+    if (story || opening) ui.setStory((story = null));
+    opening = false;
   };
   const stopSweep = (): void => {
     sweepLength = 0;
@@ -107,6 +112,7 @@ function start(catalog: Catalog): void {
 
   const setCinema = (on: boolean): void => {
     if (on === cinema) return;
+    if (on && opening) stopSweep();
     cinema = on;
     ui.setCinema(on);
     camera.drift = on ? CINEMA_DRIFT : 0;
@@ -115,8 +121,12 @@ function start(catalog: Catalog): void {
     ui.showHint(isTouch ? 'Tap to exit' : 'Click or press Esc to exit', on ? 2500 : 0);
     // Pull back from the planetarium view: leaving the Sun is what breaks the constellations.
     if (on && camera.distance < 2) {
-      camera.flyTo(camera.focus, CINEMA_DISTANCE, camera.yaw + 0.7, camera.pitch * 0.6 + 0.1, seconds(18));
+      // Skip the first, uneventful decades of distance.
+      camera.distance = Math.max(camera.distance, 0.4);
+      camera.flyTo(camera.focus, CINEMA_DISTANCE, camera.yaw + 0.7, camera.pitch * 0.6 + 0.1, seconds(15));
     }
+    // Nothing moves yet: let time run, so that a recording always has something to show.
+    if (on && !playing && sweepLength === 0) sweep(time < 3 ? time + 4 : time, 40);
   };
 
   const runStory = (id: StoryId): void => {
@@ -205,6 +215,7 @@ function start(catalog: Catalog): void {
 
   camera.attach(canvas);
   camera.onUserInput = () => {
+    if (opening) stopSweep(), sweep(0, 1.5);
     cue = null; // the user is looking around: time may go on, the view is theirs
   };
   camera.onTap = () => {
@@ -234,6 +245,25 @@ function start(catalog: Catalog): void {
     frame.activeStars = Math.round(catalog.count * perf.starFraction);
   };
 
+  // Trails show the last fraction of a second of motion, smoothed so that they fade in and out.
+  const lastEye = vec3();
+  let lastTime = 0;
+  const updateTrails = (dt: number): void => {
+    if (dt <= 0) return;
+    const blend = 1 - Math.exp(-7 * dt);
+    const travel = frame.eyeTravel;
+    frame.trail += (((time - lastTime) / dt) * TRAIL_SECONDS - frame.trail) * blend;
+    if (Math.abs(frame.trail) < 1e-7) frame.trail = 0;
+    lastTime = time;
+    for (let i = 0; i < 3; i++) {
+      // Only flights leave streaks: while looking around they would just be noise.
+      const v = camera.flying ? (camera.eye[i]! - lastEye[i]!) / dt : 0;
+      travel[i] = travel[i]! + (v * WARP_SECONDS - travel[i]!) * blend;
+      if (Math.abs(travel[i]!) < 1e-7) travel[i] = 0;
+      lastEye[i] = camera.eye[i]!;
+    }
+  };
+
   let last = performance.now();
   let sinceStats = 1;
 
@@ -259,6 +289,7 @@ function start(catalog: Catalog): void {
     }
 
     camera.update(dt, time);
+    updateTrails(dt);
     frame.time = time;
     frame.yaw = camera.yaw;
     frame.pitch = camera.pitch;
@@ -283,6 +314,23 @@ function start(catalog: Catalog): void {
 
   camera.flyTo(sun, HOME_DISTANCE, HOME_YAW, HOME_PITCH, 0.001);
   camera.lift = camera.liftNow = DOCK_LIFT;
+  camera.update(0, 0);
+  lastEye.set(camera.eye);
+
+  // Opening: the familiar sky holds for a moment, comes apart, and snaps back to today.
+  if (!reducedMotion) {
+    opening = true;
+    ui.setCaption('This is the sky you know.');
+    after(2.2, () => {
+      ui.setCaption('But every star is moving.');
+      sweep(3, 8);
+      after(8.4, () => {
+        ui.setCaption('The constellations are temporary.');
+        sweep(0, 3.5);
+        after(5.5, () => endStory());
+      });
+    });
+  }
   requestAnimationFrame((now) => {
     last = now;
     tick(now);

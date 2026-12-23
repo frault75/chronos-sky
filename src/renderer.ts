@@ -1,5 +1,5 @@
 import {
-  BLUR_FRAG, BRIGHT_FRAG, COMPOSITE_FRAG, LINE_FRAG, LINE_VERT, QUAD_VERT, SKY_VERT, STAR_FRAG, STAR_VERT,
+  BLUR_FRAG, BRIGHT_FRAG, COMPOSITE_FRAG, GALAXY_FRAG, LINE_FRAG, LINE_VERT, QUAD_VERT, SKY_VERT, STAR_FRAG, STAR_VERT, TRAIL_FRAG, TRAIL_VERT,
 } from './shaders.ts';
 
 export const FLOATS_PER_STAR = 8;
@@ -20,6 +20,10 @@ export interface FrameState {
   pitch: number;
   tanHalfFov: number;
   lift: number;
+  /** Length of the motion trails [Myr], signed. */
+  trail: number;
+  /** Camera travel [pc] to show as trails. */
+  eyeTravel: Float64Array;
   /** Strength of the Milky Way glow. */
   glow: number;
 }
@@ -50,15 +54,18 @@ interface Pass<K extends string> {
 /** Everything that dies with the WebGL context. */
 interface Resources {
   star: Pass<'uViewProj' | 'uEye' | 'uTime' | 'uPixelRatio' | 'uExposure' | 'uClassMask'>;
-  line: Pass<'uViewProj' | 'uEye' | 'uTime' | 'uColor'>;
+  trail: Pass<'uViewProj' | 'uEye' | 'uTime' | 'uExposure' | 'uClassMask' | 'uTrail' | 'uEyeTravel' | 'uViewport' | 'uPixelRatio'>;
+  line: Pass<'uViewProj' | 'uEye' | 'uTime' | 'uColor' | 'uViewport' | 'uWidth' | 'uHeat'>;
   bright: Pass<'uTex'>;
   blur: Pass<'uTex' | 'uStep'>;
-  composite: Pass<'uTex' | 'uBloom' | 'uView' | 'uLift' | 'uGlow'>;
+  composite: Pass<'uTex' | 'uBloom' | 'uWide' | 'uSky' | 'uView' | 'uLift' | 'uGlow'>;
   lineVao: WebGLVertexArrayObject;
   starVao: WebGLVertexArrayObject;
+  trailVao: WebGLVertexArrayObject;
   emptyVao: WebGLVertexArrayObject;
+  galaxy: WebGLTexture;
   hdr: boolean;
-  targets: [scene: Target, half0: Target, half1: Target] | null;
+  targets: [scene: Target, half0: Target, half1: Target, wide0: Target, wide1: Target] | null;
 }
 
 export class Renderer {
@@ -103,7 +110,7 @@ export class Renderer {
     const { gl, res, data } = this;
     if (!res || gl.isContextLost()) return;
     const targets = (res.targets ??= this.createTargets(res));
-    const scene = targets[0], half0 = targets[1], half1 = targets[2];
+    const scene = targets[0], half0 = targets[1], half1 = targets[2], wide0 = targets[3], wide1 = targets[4];
 
     // 1. Lines and stars, additively blended.
     this.bindTarget(scene);
@@ -117,17 +124,38 @@ export class Renderer {
       gl.uniformMatrix4fv(res.line.u.uViewProj, false, f.viewProj);
       gl.uniform3f(res.line.u.uEye, f.eye[0]!, f.eye[1]!, f.eye[2]!);
       gl.bindVertexArray(res.lineVao);
-      const lines = data.lineIndices.length;
+      const lines = data.lineIndices.length / 2;
+      gl.uniform2f(res.line.u.uViewport, scene.width, scene.height);
+      gl.uniform1f(res.line.u.uWidth, 9 * f.pixelRatio);
       // Ghost of today's figure, which makes the deformation readable.
-      const ghost = Math.min(Math.abs(f.time) / 0.05, 1) * 0.3 * f.lineOpacity;
+      const ghost = Math.min(Math.abs(f.time) / 0.05, 1) * 0.22 * f.lineOpacity;
       if (ghost > 0.002) {
         gl.uniform1f(res.line.u.uTime, 0);
+        gl.uniform1f(res.line.u.uHeat, 0);
         gl.uniform4f(res.line.u.uColor, 0.75, 0.8, 0.9, ghost);
-        gl.drawElements(gl.LINES, lines, gl.UNSIGNED_INT, 0);
+        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, lines);
       }
       gl.uniform1f(res.line.u.uTime, f.time);
-      gl.uniform4f(res.line.u.uColor, 0.32, 0.6, 1, f.lineOpacity);
-      gl.drawElements(gl.LINES, lines, gl.UNSIGNED_INT, 0);
+      gl.uniform1f(res.line.u.uHeat, 1);
+      gl.uniform4f(res.line.u.uColor, 0.25, 0.55, 1, f.lineOpacity);
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, lines);
+    }
+
+    const travel = f.eyeTravel;
+    if (f.trail !== 0 || travel[0] !== 0 || travel[1] !== 0 || travel[2] !== 0) {
+      const u = res.trail.u;
+      gl.useProgram(res.trail.program);
+      gl.uniformMatrix4fv(u.uViewProj, false, f.viewProj);
+      gl.uniform3f(u.uEye, f.eye[0]!, f.eye[1]!, f.eye[2]!);
+      gl.uniform1f(u.uTime, f.time);
+      gl.uniform1f(u.uExposure, f.exposure);
+      gl.uniform1i(u.uClassMask, f.classMask);
+      gl.uniform1f(u.uTrail, f.trail);
+      gl.uniform3f(u.uEyeTravel, travel[0]!, travel[1]!, travel[2]!);
+      gl.uniform2f(u.uViewport, scene.width, scene.height);
+      gl.uniform1f(u.uPixelRatio, f.pixelRatio);
+      gl.bindVertexArray(res.trailVao);
+      gl.drawArraysInstanced(gl.LINES, 0, 2, f.activeStars);
     }
 
     gl.useProgram(res.star.program);
@@ -163,6 +191,16 @@ export class Renderer {
     gl.uniform2f(res.blur.u.uStep, 0, 1 / half0.height);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
+    // A second blur at 1/8 resolution gives bright stars a wide, soft glow for almost nothing.
+    this.bindTarget(wide0);
+    gl.bindTexture(gl.TEXTURE_2D, half0.tex);
+    gl.uniform2f(res.blur.u.uStep, 1 / wide0.width, 0);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    this.bindTarget(wide1);
+    gl.bindTexture(gl.TEXTURE_2D, wide0.tex);
+    gl.uniform2f(res.blur.u.uStep, 0, 1 / wide1.height);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+
     // 3. Composite to the canvas.
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
@@ -173,6 +211,10 @@ export class Renderer {
     gl.bindTexture(gl.TEXTURE_2D, scene.tex);
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D, half0.tex);
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D, wide1.tex);
+    gl.activeTexture(gl.TEXTURE3);
+    gl.bindTexture(gl.TEXTURE_2D, res.galaxy);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
@@ -199,20 +241,76 @@ export class Renderer {
 
     const res: Resources = {
       star: this.createPass(STAR_VERT, STAR_FRAG, 'uViewProj', 'uEye', 'uTime', 'uPixelRatio', 'uExposure', 'uClassMask'),
-      line: this.createPass(LINE_VERT, LINE_FRAG, 'uViewProj', 'uEye', 'uTime', 'uColor'),
+      line: this.createPass(LINE_VERT, LINE_FRAG, 'uViewProj', 'uEye', 'uTime', 'uColor', 'uViewport', 'uWidth', 'uHeat'),
+      trail: this.createPass(
+        TRAIL_VERT, TRAIL_FRAG, 'uViewProj', 'uEye', 'uTime', 'uExposure', 'uClassMask', 'uTrail', 'uEyeTravel', 'uViewport', 'uPixelRatio',
+      ),
       bright: this.createPass(QUAD_VERT, BRIGHT_FRAG, 'uTex'),
       blur: this.createPass(QUAD_VERT, BLUR_FRAG, 'uTex', 'uStep'),
-      composite: this.createPass(SKY_VERT, COMPOSITE_FRAG, 'uTex', 'uBloom', 'uView', 'uLift', 'uGlow'),
-      // Lines index straight into the star buffer: they cannot drift away from their stars.
-      lineVao: this.createVao(stars, this.data.lineIndices),
+      composite: this.createPass(SKY_VERT, COMPOSITE_FRAG, 'uTex', 'uBloom', 'uWide', 'uSky', 'uView', 'uLift', 'uGlow'),
+      lineVao: this.createLineVao(),
+      trailVao: this.createTrailVao(stars),
       starVao: this.createVao(stars, this.data.pinned),
       emptyVao: gl.createVertexArray(),
+      galaxy: this.bakeGalaxy(),
       hdr: renderable !== null && this.canRenderHalfFloat(),
       targets: null,
     };
     gl.useProgram(res.composite.program);
     gl.uniform1i(res.composite.u.uBloom, 1);
+    gl.uniform1i(res.composite.u.uWide, 2);
+    gl.uniform1i(res.composite.u.uSky, 3);
     return res;
+  }
+
+  private instanced(buffer: WebGLBuffer, attributes: number, stride: number): WebGLVertexArrayObject {
+    const gl = this.gl;
+    const vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+    for (let i = 0; i < attributes; i++) {
+      gl.enableVertexAttribArray(i);
+      gl.vertexAttribPointer(i, 4, gl.FLOAT, false, stride, i * 16);
+      gl.vertexAttribDivisor(i, 1);
+    }
+    gl.bindVertexArray(null);
+    return vao;
+  }
+
+  private createTrailVao(stars: WebGLBuffer): WebGLVertexArrayObject {
+    return this.instanced(stars, 2, STRIDE);
+  }
+
+  /** Both end stars of every edge side by side, copied from the star data. */
+  private createLineVao(): WebGLVertexArrayObject {
+    const gl = this.gl;
+    const { stars, lineIndices } = this.data;
+    const source = new Float32Array(stars);
+    const ends = new Float32Array(lineIndices.length * FLOATS_PER_STAR);
+    lineIndices.forEach((star, i) => {
+      ends.set(source.subarray(star * FLOATS_PER_STAR, (star + 1) * FLOATS_PER_STAR), i * FLOATS_PER_STAR);
+    });
+    const buffer = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+    gl.bufferData(gl.ARRAY_BUFFER, ends, gl.STATIC_DRAW);
+    return this.instanced(buffer, 4, STRIDE * 2);
+  }
+
+  /** Runs once per context. */
+  private bakeGalaxy(): WebGLTexture {
+    const gl = this.gl;
+    const pass = this.createPass(QUAD_VERT, GALAXY_FRAG);
+    const target = this.createTarget(2048, 1024, false);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+    gl.viewport(0, 0, target.width, target.height);
+    gl.useProgram(pass.program);
+    const vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.deleteVertexArray(vao);
+    gl.deleteProgram(pass.program);
+    gl.deleteFramebuffer(target.fbo);
+    return target.tex;
   }
 
   private createVao(stars: WebGLBuffer, indices: Uint32Array): WebGLVertexArrayObject {
@@ -270,6 +368,8 @@ export class Renderer {
       this.createTarget(width, height, res.hdr),
       this.createTarget(w, h, res.hdr),
       this.createTarget(w, h, res.hdr),
+      this.createTarget(Math.max(1, w >> 2), Math.max(1, h >> 2), res.hdr),
+      this.createTarget(Math.max(1, w >> 2), Math.max(1, h >> 2), res.hdr),
     ];
   }
 
