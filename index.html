@@ -26,16 +26,16 @@
 
   <div id="hud">
     <header>
-      <h1>Chronos Sky</h1>
+      <h1>Chronos Sky <a id="lang"></a></h1>
       <div class="epoch">
         <output id="epoch" for="time">Today</output>
         <p id="caption" aria-live="polite"></p>
       </div>
-      <p id="stats"><span id="fps">60</span> fps<br><span id="count">0</span> stars</p>
+      <p id="stats"><span id="fps">60</span> fps<br><span id="count">0</span> <span data-t="stars">stars</span></p>
     </header>
 
     <aside id="card" hidden aria-labelledby="card-title">
-      <button id="card-close" class="icon" aria-label="Close"><svg viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
+      <button id="card-close" class="icon" data-t-label="close"><svg viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
       <h2 id="card-title"></h2>
       <p id="card-type"></p>
       <dl id="card-rows"></dl>
@@ -44,27 +44,29 @@
     </aside>
 
     <footer>
-      <section id="layers" hidden aria-label="Layers">
+      <section id="layers" hidden data-t-label="layers">
         <div class="row">
-          <label class="switch"><input type="checkbox" id="lines" checked> Constellations</label>
-          <input type="range" id="line-opacity" min="0.1" max="1" step="0.05" value="0.7" aria-label="Constellation line opacity">
+          <label class="switch"><input type="checkbox" id="lines" checked> <span data-t="constellations"></span></label>
+          <input type="range" id="line-opacity" min="0.1" max="1" step="0.05" value="0.7" data-t-label="opacity">
         </div>
         <div class="row">
-          <label class="switch"><input type="checkbox" id="names" checked> Names</label>
+          <label class="switch"><input type="checkbox" id="names" checked> <span data-t="names"></span></label>
         </div>
         <fieldset>
-          <legend>Spectral classes, hot to cool</legend>
+          <legend data-t="classes"></legend>
           <div id="classes"></div>
         </fieldset>
         <p id="source"></p>
       </section>
 
-      <nav id="stories" aria-label="Stories">
-        <button data-story="today"><b>Today</b><small>Year 0</small></button>
-        <button data-story="dinosaurs"><b>Dinosaur Sky</b><small>&minus;65 Myr</small></button>
-        <button data-story="future"><b>Deep Future</b><small>+2 Myr</small></button>
-        <button data-story="proxima"><b>Fly to Proxima</b><small>4.2 light-years</small></button>
-        <button data-story="cinema"><b>Cinema Mode</b><small>Hide everything</small></button>
+      <nav id="stories" data-t-label="stories">
+        <button data-story="today"></button>
+        <button data-story="neanderthal"></button>
+        <button data-story="tomorrow"></button>
+        <button data-story="future"></button>
+        <button data-story="dinosaurs"></button>
+        <button data-story="proxima"></button>
+        <button data-story="cinema"></button>
       </nav>
 
       <div id="timeline">
@@ -72,17 +74,29 @@
           <svg viewBox="0 0 16 16"><path class="on-paused" d="M5 3l8 5-8 5z"/><path class="on-playing" d="M5 3v10M11 3v10"/></svg>
         </button>
         <div class="track">
-          <input type="range" id="time" min="-1" max="1" step="0.001" value="0" aria-label="Time">
-          <div class="ticks" aria-hidden="true"><i>&minus;65 Myr</i><i>&minus;2</i><i>Today</i><i>+2</i><i>+65 Myr</i></div>
+          <input type="range" id="time" min="-1" max="1" step="0.001" value="0" data-t-label="time">
+          <div class="ticks" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
         </div>
-        <button id="speed" aria-label="Playback speed"></button>
-        <button id="layers-toggle" aria-expanded="false" aria-controls="layers">Layers</button>
+        <button id="speed"></button>
+        <button id="layers-toggle" aria-expanded="false" aria-controls="layers" data-t="layers"></button>
       </div>
     </footer>
   </div>
 
+  <section id="intro" class="scene" hidden aria-labelledby="intro-title">
+    <h2 id="intro-title" data-t="introTitle"></h2>
+    <p data-t="introText"></p>
+    <div><button id="intro-start" class="primary" data-t="introStart"></button><button id="intro-skip" class="quiet" data-t="introSkip"></button></div>
+  </section>
+  <section id="end" class="scene" hidden aria-labelledby="end-title">
+    <h2 id="end-title" data-t="endTitle"></h2>
+    <p data-t="endText"></p>
+    <div><button id="end-explore" class="primary" data-t="explore"></button><button id="end-share" class="quiet" data-t="share"></button></div>
+  </section>
+  <button id="skip" class="quiet" data-t="skip" hidden></button>
+
   <p id="hint" role="status"></p>
-  <div id="loader"><p id="loader-text">Loading 109,000 stars</p><progress id="loader-bar" max="1" value="0"></progress></div>
+  <div id="loader"><p id="loader-text" data-t="loading"></p><progress id="loader-bar" max="1" value="0"></progress></div>
   <noscript>Chronos Sky needs JavaScript and WebGL 2.</noscript>
   <script type="module" src="/src/main.ts"></script>
 </body>

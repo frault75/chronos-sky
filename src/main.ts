@@ -1,6 +1,7 @@
-import { Camera } from './camera.ts';
+import { Camera, SKY_DISTANCE } from './camera.ts';
 import { loadCatalog } from './data.ts';
 import type { Catalog, Constellation, SkyObject } from './data.ts';
+import { T, translatePage } from './i18n.ts';
 import { Labels } from './labels.ts';
 import { MAX_MYR, clamp, length3, lerp, myrToSlider, sliderToMyr, smootherstep, smoothstep, vec3 } from './math.ts';
 import { PerfMonitor } from './perfMonitor.ts';
@@ -49,15 +50,16 @@ function start(catalog: Catalog): void {
 
   let time = 0;
   let playing = false;
-  let speed = 0.1;
+  let speed = 0.01;
   let names = true;
   let cinema = false;
   let story: StoryId | null = null;
-  let opening = false;
+  let guided = false; // during the introduction, the film and its last screen
   let resizeNeeded = true;
 
   // Scripted time animation, in slider space so that it starts slowly around today.
   let sweepFrom = 0, sweepTo = 0, sweepClock = 0, sweepLength = 0;
+  let sweepEven = false; // in years instead: better for short spans across today
   // The next camera move of a story, if any.
   let cue: (() => void) | null = null;
   let cueIn = 0;
@@ -68,9 +70,10 @@ function start(catalog: Catalog): void {
     yaw: 0, pitch: 0, tanHalfFov: 1, lift: 0, glow: 1, trail: 0, eyeTravel: vec3(),
   };
 
-  const sweep = (to: number, length: number): void => {
-    sweepFrom = myrToSlider(time);
-    sweepTo = myrToSlider(to);
+  const sweep = (to: number, length: number, even = false): void => {
+    sweepEven = even;
+    sweepFrom = even ? time : myrToSlider(time);
+    sweepTo = even ? to : myrToSlider(to);
     sweepClock = 0;
     sweepLength = length;
     setPlaying(false);
@@ -81,8 +84,7 @@ function start(catalog: Catalog): void {
   };
   const endStory = (): void => {
     cue = null;
-    if (story || opening) ui.setStory((story = null));
-    opening = false;
+    if (story) ui.setStory((story = null));
   };
   const stopSweep = (): void => {
     sweepLength = 0;
@@ -97,7 +99,9 @@ function start(catalog: Catalog): void {
   };
 
   /** Look from the Sun at where a constellation's stars are at epoch `t`. */
-  const lookAtFigure = (c: Constellation, t: number, length: number): void => {
+  const lookAtFigure = (
+    c: Constellation, t: number, length: number, distance = HOME_DISTANCE, offset = FIGURE_OFFSET,
+  ): void => {
     let x = 0, y = 0, z = 0;
     for (const i of c.stars) {
       const f = catalog.floats.subarray(i * FLOATS_PER_STAR, (i + 1) * FLOATS_PER_STAR);
@@ -107,18 +111,17 @@ function start(catalog: Catalog): void {
       y += py / d;
       z += pz / d;
     }
-    camera.flyTo(sun, HOME_DISTANCE, Math.atan2(y, x), Math.atan2(z, Math.hypot(x, y)) + FIGURE_OFFSET, seconds(length));
+    camera.flyTo(sun, distance, Math.atan2(y, x), Math.atan2(z, Math.hypot(x, y)) + offset, seconds(length));
   };
 
   const setCinema = (on: boolean): void => {
     if (on === cinema) return;
-    if (on && opening) stopSweep();
     cinema = on;
     ui.setCinema(on);
     camera.drift = on ? CINEMA_DRIFT : 0;
     camera.lift = on ? 0 : DOCK_LIFT;
     cue = null;
-    ui.showHint(isTouch ? 'Tap to exit' : 'Click or press Esc to exit', on ? 2500 : 0);
+    ui.showHint(isTouch ? T.exitTouch : T.exitMouse, on ? 2500 : 0);
     // Pull back from the planetarium view: leaving the Sun is what breaks the constellations.
     if (on && camera.distance < 2) {
       // Skip the first, uneventful decades of distance.
@@ -127,6 +130,40 @@ function start(catalog: Catalog): void {
     }
     // Nothing moves yet: let time run, so that a recording always has something to show.
     if (on && !playing && sweepLength === 0) sweep(time < 3 ? time + 4 : time, 40);
+  };
+
+  /** The guided opening: one constellation, three moments, one idea. */
+  const startFilm = (): void => {
+    ui.setScene('film');
+    ui.setCaption(T.tonight);
+    camera.lift = 0;
+    lookAtFigure(dipper, 0, 2.5, SKY_DISTANCE, 0);
+    after(3, () => {
+      ui.setCaption(T.neanderthal);
+      sweep(-0.1, 4, true);
+      after(6.5, () => {
+        ui.setCaption(T.future100k);
+        sweep(0.1, 5, true);
+        after(7.5, () => {
+          ui.setCaption(T.gone);
+          sweep(1, 5);
+          after(5.5, () => {
+            sweep(0, 3);
+            lookAtFigure(dipper, 0, 3, SKY_DISTANCE, -9 * DEG);
+            after(2.6, () => ui.setScene('end'));
+          });
+        });
+      });
+    });
+  };
+
+  const explore = (): void => {
+    guided = false;
+    stopSweep();
+    ui.setScene(null);
+    camera.lift = DOCK_LIFT;
+    resizeNeeded = true; // the dock is visible now, so measure it
+    runStory('today');
   };
 
   const runStory = (id: StoryId): void => {
@@ -141,31 +178,40 @@ function start(catalog: Catalog): void {
       case 'today':
         goHome(3);
         sweep(0, 3);
-        ui.setStory(id, 'From just outside the Solar System, Orion and Taurus look as they do from Earth.');
+        ui.setStory(id, T.captionToday);
         break;
+      case 'neanderthal':
+      case 'tomorrow': {
+        const past = id === 'neanderthal';
+        lookAtFigure(dipper, 0, 2.5, SKY_DISTANCE, 4 * DEG);
+        sweep(0, 1.5);
+        after(2.5, () => sweep(past ? -0.1 : 0.1, 5, true));
+        ui.setStory(id, `${past ? T.neanderthal : T.future100k} ${T.ghost}`);
+        break;
+      }
       case 'dinosaurs':
         goHome(3);
         sweep(-MAX_MYR, 13);
-        ui.setStory(id, 'Back to the last days of the dinosaurs.');
+        ui.setStory(id, T.captionDinosaurs);
         after(6, () => {
           lookAtFigure(orion, -MAX_MYR, 6);
-          ui.setStory(id, 'Orion\u2019s stars, traced back in straight lines. Real orbits curve, and Betelgeuse and Rigel were not born yet.');
+          ui.setStory(id, T.captionDinosaursEnd);
         });
         break;
       case 'future':
         time = 0;
         lookAtFigure(dipper, 0.15, 2.5);
         sweep(2, 20);
-        ui.setStory(id, 'The Big Dipper is close, so it goes first. The faint figure marks today\u2019s shape.');
-        after(10, () => {
+        ui.setStory(id, `${T.captionDipper} ${T.ghost}`);
+        after(12, () => {
           goHome(6);
-          ui.setStory(id, 'Most of Orion is about ten times farther away, so it takes longer to come apart.');
+          ui.setStory(id, T.captionOrion);
         });
         break;
       case 'proxima':
         sweep(0, 2);
         camera.flyTowards(proxima, viewDistance(proxima), seconds(9), 0);
-        ui.setStory(id, 'To the nearest star. Voyager 1 would need more than 70,000 years to cover this distance.');
+        ui.setStory(id, T.captionProxima);
         // Then swing round until its two companions, Alpha Centauri A and B, come into view.
         after(seconds(9), () => {
           const a = proxima.position, b = byId.get('alpha-cen-a')!.position;
@@ -173,7 +219,7 @@ function start(catalog: Catalog): void {
           camera.flyTo(
             proxima, viewDistance(proxima), Math.atan2(y, x) - 16 * DEG, Math.atan2(z, Math.hypot(x, y)) - 5 * DEG, seconds(7),
           );
-          ui.setStory(id, 'A red dwarf in a triple system. The bright one is Alpha Centauri.');
+          ui.setStory(id, T.captionProximaEnd);
         });
         break;
     }
@@ -211,12 +257,13 @@ function start(catalog: Catalog): void {
       else camera.flyTowards(item, viewDistance(item), seconds(6), time);
     },
     closeCard,
+    startFilm,
+    explore,
   }, catalog);
 
   camera.attach(canvas);
   camera.onUserInput = () => {
-    if (opening) stopSweep(), sweep(0, 1.5);
-    cue = null; // the user is looking around: time may go on, the view is theirs
+    if (!guided) cue = null; // the user is looking around: time may go on, the view is theirs
   };
   camera.onTap = () => {
     if (cinema) setCinema(false);
@@ -225,6 +272,7 @@ function start(catalog: Catalog): void {
   window.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
     if (cinema) setCinema(false);
+    else if (guided) explore();
     else closeCard();
   });
 
@@ -276,7 +324,8 @@ function start(catalog: Catalog): void {
 
     if (sweepLength > 0) {
       sweepClock += dt;
-      time = sliderToMyr(lerp(sweepFrom, sweepTo, smootherstep(sweepClock / sweepLength)));
+      const at = lerp(sweepFrom, sweepTo, smootherstep(sweepClock / sweepLength));
+      time = sweepEven ? at : sliderToMyr(at);
       if (sweepClock >= sweepLength) sweepLength = 0;
     } else if (playing) {
       time = Math.min(time + speed * dt, MAX_MYR);
@@ -302,7 +351,7 @@ function start(catalog: Catalog): void {
     frame.exposure = 4 * Math.log10(1 + length3(camera.distance, 28 * time, 0) / 60);
     renderer.render(frame);
 
-    if (!cinema) labels.update(camera, time, frame.exposure, names, names && frame.lineOpacity > 0);
+    if (!cinema) labels.update(camera, time, frame.exposure, names && !guided, names && !guided && frame.lineOpacity > 0);
     ui.showTime(time, ui.scrubbing);
     sinceStats += dt;
     if (sinceStats > 0.3) {
@@ -317,19 +366,12 @@ function start(catalog: Catalog): void {
   camera.update(0, 0);
   lastEye.set(camera.eye);
 
-  // Opening: the familiar sky holds for a moment, comes apart, and snaps back to today.
-  if (!reducedMotion) {
-    opening = true;
-    ui.setCaption('This is the sky you know.');
-    after(2.2, () => {
-      ui.setCaption('But every star is moving.');
-      sweep(3, 8);
-      after(8.4, () => {
-        ui.setCaption('The constellations are temporary.');
-        sweep(0, 3.5);
-        after(5.5, () => endStory());
-      });
-    });
+  // Behind the introduction, the Big Dipper stands above the text.
+  if (!new URLSearchParams(location.search).has('explore')) {
+    lookAtFigure(dipper, 0, 0.001, SKY_DISTANCE, -9 * DEG);
+    camera.liftNow = camera.lift = 0;
+    guided = true;
+    ui.setScene('intro');
   }
   requestAnimationFrame((now) => {
     last = now;
@@ -338,6 +380,7 @@ function start(catalog: Catalog): void {
   });
 }
 
+translatePage();
 const bar = document.getElementById('loader-bar') as HTMLProgressElement;
 loadCatalog((f) => { bar.value = f; }).then(start).catch((err: unknown) => {
   console.error(err);

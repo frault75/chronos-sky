@@ -1,6 +1,7 @@
 import type { Camera } from './camera.ts';
 import type { Catalog, Constellation, SkyObject } from './data.ts';
 import { length3, positionAt, project, vec3 } from './math.ts';
+import { T } from './i18n.ts';
 import { FLOATS_PER_STAR } from './renderer.ts';
 
 const LABEL_HEIGHT = 24;
@@ -43,6 +44,7 @@ export class Labels {
       const el = document.createElement('button');
       el.textContent = item.name;
       el.className = className;
+      el.dataset['unborn'] = T.unborn;
       el.addEventListener('click', () => onPick(item));
       root.append(el);
       const isFigure = 'lines' in item;

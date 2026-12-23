@@ -1,4 +1,5 @@
 import type { Mover } from './camera.ts';
+import { T } from './i18n.ts';
 import { FLOATS_PER_STAR } from './renderer.ts';
 import type { SceneData } from './renderer.ts';
 
@@ -67,6 +68,12 @@ export async function loadCatalog(onProgress: (fraction: number) => void): Promi
     onProgress(received / bytes.length);
   }
   if (received !== bytes.length) throw new Error(mismatch);
+
+  for (const item of [...marks.constellations, ...marks.objects]) {
+    const id = 'lines' in item ? item.abbr : item.id;
+    item.name = T.objectNames[id] ?? item.name;
+    if ('note' in item) item.note = T.notes[id] ?? item.note;
+  }
 
   const floats = new Float32Array(bytes.buffer);
   return {

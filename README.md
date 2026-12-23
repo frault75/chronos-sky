@@ -1,8 +1,8 @@
 # Chronos Sky
 
 **The constellations are temporary.** Chronos Sky puts you among 109,401 real stars and lets you
-scrub time from 65 million years ago to 65 million years ahead. Orion and the Big Dipper bend,
-stretch and come apart as every star follows its own path.
+scrub time from 65 million years ago to 65 million years ahead. See the Big Dipper as Neanderthals
+saw it, then watch it bend, stretch and come apart as every star follows its own path.
 
 ![Orion today and in 700,000 years](docs/orion.jpg)
 
@@ -30,6 +30,9 @@ npm run dev
 
 **Controls:** drag to look around, pinch or scroll to zoom, W/S zoom, A/D and Q/E turn, Space plays,
 C toggles constellations, F starts cinema mode, Esc leaves it.
+
+The interface is in French or English, depending on the browser. Add `?lang=fr` or `?lang=en` to choose,
+and `?explore` to skip the introduction.
 
 ## Deploy
 

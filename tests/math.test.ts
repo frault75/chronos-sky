@@ -6,7 +6,7 @@ const near = (a: number, b: number, eps = 1e-3): void => assert.ok(Math.abs(a - 
 
 test('time slider round trip', () => {
   for (const t of [-65, -2, -0.01, 0, 0.5, 65]) near(sliderToMyr(myrToSlider(t)), t, 1e-9);
-  near((1 + myrToSlider(2)) / 2, 0.657); // tick position in style.css
+  near((1 + myrToSlider(2)) / 2, 0.749); // tick position in style.css
 });
 
 test('angles take the short way round', () => {

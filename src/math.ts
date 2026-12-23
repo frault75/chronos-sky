@@ -72,11 +72,11 @@ export function project(
 export const MAX_MYR = 65;
 
 /**
- * Cubic time slider, s in [-1, 1] to Myr. The middle third covers about +-2.4 Myr, which is
- * where the constellations visibly break up.
+ * Fifth-power time slider, s in [-1, 1] to Myr. Half of the track covers +-2 Myr and more than
+ * a quarter covers +-100,000 years, the human scale on which the first constellations change.
  */
-export const sliderToMyr = (s: number): number => (Math.abs(s) < 0.008 ? 0 : MAX_MYR * s * s * s);
-export const myrToSlider = (t: number): number => Math.cbrt(t / MAX_MYR);
+export const sliderToMyr = (s: number): number => (Math.abs(s) < 0.03 ? 0 : MAX_MYR * s ** 5);
+export const myrToSlider = (t: number): number => Math.sign(t) * (Math.abs(t) / MAX_MYR) ** 0.2;
 
 /** Vector length. V8 does not inline Math.hypot and boxes its arguments, which adds up per frame. */
 export const length3 = (x: number, y: number, z: number): number => Math.sqrt(x * x + y * y + z * z);

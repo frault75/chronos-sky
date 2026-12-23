@@ -81,7 +81,7 @@ button { background: none; border: 0; cursor: pointer; touch-action: manipulatio
   border-radius: 50%;
 }
 #labels button.unborn { color: var(--dim); }
-#labels button.unborn::after { content: ", not born yet"; }
+#labels button.unborn::after { content: attr(data-unborn); }
 
 /* ---- HUD ---- */
 #hud { position: fixed; inset: 0; pointer-events: none; transition: opacity 0.6s, visibility 0.6s; }
@@ -106,6 +106,7 @@ h1 { font-size: 15px; font-weight: 600; }
   font-variant-numeric: tabular-nums;
 }
 #caption { margin-top: 6px; color: #b9c4d8; text-wrap: balance; }
+h1 a { margin-left: 8px; font-size: 13px; font-weight: 400; color: var(--dim); pointer-events: auto; padding: 8px 4px; }
 #stats { text-align: right; font-size: 12px; color: var(--dim); font-variant-numeric: tabular-nums; }
 
 footer {
@@ -113,17 +114,17 @@ footer {
   left: calc(var(--edge) + env(safe-area-inset-left));
   right: calc(var(--edge) + env(safe-area-inset-right));
   bottom: calc(var(--edge) + env(safe-area-inset-bottom));
-  max-width: 860px;
+  max-width: 1180px;
   margin-inline: auto;
   display: grid;
   gap: 10px;
 }
 
-#stories { display: flex; justify-content: center; gap: 8px; }
+#stories { display: flex; justify-content: safe center; gap: 8px; overflow-x: auto; scrollbar-width: none; pointer-events: auto; }
 #stories button {
   flex: 0 0 auto;
   min-height: 48px;
-  padding: 6px 16px;
+  padding: 6px 14px;
   border: 1px solid var(--line);
   border-radius: 10px;
   background: var(--panel);
@@ -138,6 +139,8 @@ footer {
 #stories button.active b { color: var(--warm); }
 
 #timeline {
+  justify-self: center;
+  width: min(860px, 100%);
   display: flex;
   align-items: center;
   gap: 8px;
@@ -158,12 +161,14 @@ footer {
 .track { flex: 1; min-width: 0; }
 .ticks { position: relative; height: 14px; margin: 0 11px; font-size: 11px; line-height: 14px; color: var(--dim); }
 .ticks i { position: absolute; font-style: normal; white-space: nowrap; translate: -50%; }
-/* (1 + cbrt(t / 65)) / 2, see myrToSlider() */
+/* (1 + (t / 65)^(1/5)) / 2, see myrToSlider() */
 .ticks i:nth-child(1) { left: 0; translate: -11px; }
-.ticks i:nth-child(2) { left: 34.3%; }
-.ticks i:nth-child(3) { left: 50%; }
-.ticks i:nth-child(4) { left: 65.7%; }
-.ticks i:nth-child(5) { left: 100%; translate: calc(-100% + 11px); }
+.ticks i:nth-child(2) { left: 25.1%; }
+.ticks i:nth-child(3) { left: 36.3%; }
+.ticks i:nth-child(4) { left: 50%; }
+.ticks i:nth-child(5) { left: 63.7%; }
+.ticks i:nth-child(6) { left: 74.9%; }
+.ticks i:nth-child(7) { left: 100%; translate: calc(-100% + 11px); }
 
 input[type="range"] { appearance: none; display: block; width: 100%; height: 30px; background: none; cursor: pointer; touch-action: none; }
 input[type="range"]::-webkit-slider-runnable-track { height: 2px; background: rgb(152 170 205 / 0.45); }
@@ -214,6 +219,23 @@ legend { padding: 0; font-size: 13px; color: var(--dim); }
 .primary { width: 100%; min-height: 44px; margin-top: 14px; border-radius: 9px; background: var(--warm); color: #1a1204; font-weight: 600; }
 .primary:hover { background: #ffdca8; }
 
+/* ---- guided opening ---- */
+.quiet { min-height: 44px; padding: 0 18px; border-radius: 9px; border: 1px solid var(--line); background: var(--panel); }
+.quiet:hover { border-color: var(--dim); }
+.scene {
+  position: fixed; left: 0; right: 0; bottom: 0; padding: 120px 24px calc(9vh + env(safe-area-inset-bottom));
+  display: grid; justify-items: center; gap: 14px; text-align: center; pointer-events: none;
+  background: linear-gradient(transparent, rgb(4 6 12 / 0.88) 42%);
+}
+.scene h2 { max-width: 20ch; font-size: clamp(30px, 5.2vw, 56px); font-weight: 600; line-height: 1.08; letter-spacing: -0.02em; text-wrap: balance; }
+.scene p { max-width: 34rem; font-size: clamp(16px, 1.6vw, 19px); color: #c9d2e3; text-wrap: pretty; }
+.scene div { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 8px; pointer-events: auto; }
+.scene .primary { width: auto; margin: 0; padding: 0 24px; min-height: 48px; }
+.scene .quiet { min-height: 48px; }
+#skip { position: fixed; right: calc(var(--edge) + env(safe-area-inset-right)); bottom: calc(var(--edge) + env(safe-area-inset-bottom)); }
+body.guided footer, body.guided #stats, body.guided #card, body.quiet-title .epoch { display: none; }
+body.guided #caption { font-size: clamp(18px, 2.2vw, 26px); color: var(--ink); }
+
 /* ---- cinema mode, hint, loader ---- */
 body.cinema #hud, body.cinema #labels { opacity: 0; visibility: hidden; }
 body.cinema #hud * { pointer-events: none; }
@@ -254,6 +276,7 @@ progress::-moz-progress-bar { background: var(--warm); }
     -webkit-overflow-scrolling: touch;
   }
   #stories button { padding-inline: 13px; }
+  .ticks i:nth-child(3), .ticks i:nth-child(5) { display: none; }
   #timeline { flex-wrap: wrap; column-gap: 4px; padding: 8px 10px 4px; }
   .track { order: -1; flex: 1 0 100%; }
   #layers-toggle { margin-left: auto; }
@@ -263,7 +286,10 @@ progress::-moz-progress-bar { background: var(--warm); }
 
 /* Landscape phones: little height, so drop what is not essential. */
 @media (max-height: 480px) {
-  #caption, #stories small, .ticks { display: none; }
+  body:not(.guided) #caption, #stories small, .ticks { display: none; }
+  .scene { padding-top: 60px; padding-bottom: 14px; gap: 8px; }
+  .scene h2 { max-width: none; font-size: 26px; }
+  .scene p { font-size: 14px; }
   #epoch { font-size: 24px; }
   #stories button { min-height: 40px; padding: 4px 12px; }
   #timeline { padding: 2px 10px; }

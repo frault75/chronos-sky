@@ -1,8 +1,9 @@
 import type { Catalog, Constellation, SkyObject } from './data.ts';
+import { T, lang, number as integer } from './i18n.ts';
 import { myrToSlider, positionAt, sliderToMyr, vec3 } from './math.ts';
 import { FLOATS_PER_STAR } from './renderer.ts';
 
-export type StoryId = 'today' | 'dinosaurs' | 'future' | 'proxima' | 'cinema';
+export type StoryId = 'today' | 'neanderthal' | 'tomorrow' | 'dinosaurs' | 'future' | 'proxima' | 'cinema';
 
 export interface UiActions {
   scrub(myr: number): void;
@@ -14,6 +15,9 @@ export interface UiActions {
   story(id: StoryId): void;
   fly(item: SkyObject | Constellation): void;
   closeCard(): void;
+  startFilm(): void;
+  /** Leave the opening for the full interface. */
+  explore(): void;
 }
 
 export const ALL_CLASSES = 0x7f;
@@ -21,9 +25,7 @@ const CLASSES: [letter: string, color: string][] = [
   ['O', '#9db4ff'], ['B', '#b3c6ff'], ['A', '#d6e0ff'], ['F', '#f8f7ff'],
   ['G', '#fff0d6'], ['K', '#ffd2a1'], ['M', '#ffb07a'],
 ];
-const SPEEDS: [myrPerSecond: number, label: string][] = [
-  [0.01, '10,000 yr/s'], [0.1, '100,000 yr/s'], [1, '1 Myr/s'],
-];
+const SPEEDS = [0.01, 0.1, 1]; // [Myr/s], labels in T.speeds
 const LY_PER_PC = 3.261563777;
 
 function $<T extends HTMLElement>(id: string): T {
@@ -32,19 +34,29 @@ function $<T extends HTMLElement>(id: string): T {
   return el as T;
 }
 
-const integer = new Intl.NumberFormat('en-US');
+const fixed = (x: number, digits: number): string =>
+  x.toLocaleString(lang, { minimumFractionDigits: digits, maximumFractionDigits: digits });
 
 export function formatEpoch(t: number): string {
-  if (t === 0) return 'Today';
+  if (t === 0) return T.today;
   const sign = t < 0 ? '\u2212' : '+';
   const years = Math.abs(t) * 1e6;
-  if (years < 1e6) return `${sign}${integer.format(Math.max(Math.round(years / 1000) * 1000, 100))} years`;
-  return `${sign}${(years / 1e6).toFixed(years < 1e7 ? 2 : 1)} million years`;
+  if (years < 1e6) return `${sign}${integer.format(Math.max(Math.round(years / 1000) * 1000, 100))} ${T.year}`;
+  return `${sign}${fixed(years / 1e6, years < 1e7 ? 2 : 1)} ${T.million}`;
 }
 
 function formatDistance(ly: number): string {
   if (ly < 0.05) return `${integer.format(Math.round(ly * 63241))} au`;
-  return `${ly < 100 ? ly.toFixed(2) : integer.format(Math.round(ly))} light-years`;
+  return `${ly < 100 ? fixed(ly, 2) : integer.format(Math.round(ly))} ${T.lightYears}`;
+}
+
+/** What was going on at this epoch: gives the numbers a human scale. */
+function era(t: number): string {
+  const e = T.eras;
+  if (t === 0) return e.now;
+  if (Math.abs(t) > 5) return e.deep;
+  if (t > 0) return e.soon;
+  return t > -0.012 ? e.history : t > -0.04 ? e.caves : t > -0.35 ? e.neanderthal : t > -2 ? e.erectus : e.upright;
 }
 
 /** All DOM outside of the labels. Knows nothing about WebGL or the camera. */
@@ -63,7 +75,7 @@ export class Ui {
   private readonly stories = [...document.querySelectorAll<HTMLButtonElement>('[data-story]')];
   private readonly scratch = vec3();
   private item: SkyObject | Constellation | null = null;
-  private speed = 1;
+  private speed = 0;
   private shownEpoch = '';
   private hintTimer = 0;
   private storyCaption = '';
@@ -74,9 +86,8 @@ export class Ui {
 
     const speed = $('speed');
     const applySpeed = (): void => {
-      const [value, label] = SPEEDS[this.speed]!;
-      speed.textContent = label;
-      actions.setSpeed(value);
+      speed.textContent = T.speeds[this.speed]!;
+      actions.setSpeed(SPEEDS[this.speed]!);
     };
     speed.addEventListener('click', () => {
       this.speed = (this.speed + 1) % SPEEDS.length;
@@ -109,7 +120,7 @@ export class Ui {
       b.textContent = letter;
       b.style.setProperty('--c', color);
       b.setAttribute('aria-pressed', 'true');
-      b.setAttribute('aria-label', `Class ${letter}`);
+      b.setAttribute('aria-label', `${T.classLabel} ${letter}`);
       b.addEventListener('click', () => {
         mask ^= 1 << bit;
         b.setAttribute('aria-pressed', String((mask & (1 << bit)) !== 0));
@@ -119,16 +130,24 @@ export class Ui {
     });
 
     $('source').textContent = catalog.source === 'synthetic'
-      ? 'Offline build: only the named stars are real, the rest are simulated.'
-      : `Data: ${catalog.source}, ${integer.format(catalog.count)} stars with a measured distance.`;
+      ? T.sourceSynthetic
+      : T.sourceReal(catalog.source, integer.format(catalog.count));
 
     for (const b of this.stories) b.addEventListener('click', () => actions.story(b.dataset['story'] as StoryId));
+    $('intro-start').addEventListener('click', () => actions.startFilm());
+    for (const id of ['intro-skip', 'skip', 'end-explore']) $(id).addEventListener('click', () => actions.explore());
+    $('end-share').addEventListener('click', () => void this.share());
+    const other = lang === 'fr' ? 'en' : 'fr';
+    const link = $<HTMLAnchorElement>('lang');
+    link.href = `?lang=${other}`;
+    link.lang = other;
+    link.textContent = other === 'fr' ? 'Français' : 'English';
     $('card-close').addEventListener('click', () => actions.closeCard());
     $('card-fly').addEventListener('click', () => this.item && actions.fly(this.item));
 
     window.addEventListener('keydown', (e) => {
       const on = e.target instanceof HTMLElement ? e.target.tagName : '';
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.ctrlKey || e.metaKey || e.altKey || document.body.classList.contains('guided')) return;
       if (e.key === ' ' && on !== 'BUTTON' && on !== 'INPUT') {
         e.preventDefault();
         actions.togglePlay();
@@ -143,7 +162,7 @@ export class Ui {
 
   setPlaying(playing: boolean): void {
     this.play.classList.toggle('playing', playing);
-    this.play.setAttribute('aria-label', playing ? 'Pause' : 'Play');
+    this.play.setAttribute('aria-label', playing ? T.pause : T.playLabel);
   }
 
   /** A caption without a story button, for the opening. */
@@ -171,9 +190,7 @@ export class Ui {
     this.time.setAttribute('aria-valuetext', text);
     const caption =
       this.storyCaption !== '' ? this.storyCaption
-      : Math.abs(t) > 5 ? 'Straight-line extrapolation. Over tens of millions of years, real orbits around the Galaxy curve.'
-      : t === 0 ? 'Drag through time. Every star follows its measured motion.'
-      : '';
+      : era(t);
     if (this.caption.textContent !== caption) this.caption.textContent = caption;
   }
 
@@ -193,22 +210,22 @@ export class Ui {
     this.rows.replaceChildren();
     const fly = $('card-fly');
     if ('lines' in item) {
-      $('card-type').textContent = 'Constellation';
+      $('card-type').textContent = T.constellation;
       const r = memberRange(item, floats);
-      this.addRow('Nearest star', formatDistance(r.near));
-      this.addRow('Farthest star', formatDistance(r.far));
+      this.addRow(T.nearest, formatDistance(r.near));
+      this.addRow(T.farthest, formatDistance(r.far));
       $('card-note').textContent =
-        `These stars only line up from here. The farthest is ${Math.round(r.far / r.near)} times as far away as the nearest.`;
-      fly.textContent = 'View from the Sun';
+        T.figureNote(Math.round(r.far / r.near));
+      fly.textContent = T.fromSun;
     } else {
-      $('card-type').textContent = item.kind === 'probe' ? 'Space probe' : `Spectral type ${item.spectralType}`;
+      $('card-type').textContent = item.kind === 'probe' ? T.probe : `${T.spectral} ${item.spectralType}`;
       if (item.id !== 'sun') {
-        this.addRow('Distance', '');
-        this.addRow('Speed', `${item.speedKms.toFixed(1)} km/s`);
+        this.addRow(T.distance, '');
+        this.addRow(T.speed, `${fixed(item.speedKms, 1)} km/s`);
       }
-      if (item.temperature) this.addRow('Temperature', `${integer.format(item.temperature)} K`);
+      if (item.temperature) this.addRow(T.temperature, `${integer.format(item.temperature)} K`);
       $('card-note').textContent = item.note;
-      fly.textContent = `Fly to ${item.name}`;
+      fly.textContent = T.flyTo(item.name);
     }
     this.card.hidden = false;
     this.refreshCard(time);
@@ -227,6 +244,29 @@ export class Ui {
   closeCard(): void {
     this.item = null;
     this.card.hidden = true;
+  }
+
+  /** Opening screens: 'intro' and 'end' show a text, 'film' only the sky, null the full interface. */
+  setScene(scene: 'intro' | 'film' | 'end' | null): void {
+    document.body.classList.toggle('guided', scene !== null);
+    document.body.classList.toggle('quiet-title', scene === 'intro' || scene === 'end');
+    $('intro').hidden = scene !== 'intro';
+    $('end').hidden = scene !== 'end';
+    $('skip').hidden = scene !== 'film';
+    if (scene === 'end') $('end-explore').focus({ preventScroll: true });
+  }
+
+  async share(): Promise<void> {
+    const url = location.origin + location.pathname;
+    try {
+      if (navigator.share) await navigator.share({ title: 'Chronos Sky', text: T.shareText, url });
+      else {
+        await navigator.clipboard.writeText(`${T.shareText} ${url}`);
+        $('end-share').textContent = T.copied;
+      }
+    } catch {
+      // The share sheet was dismissed, or the browser refused: nothing to report.
+    }
   }
 
   setCinema(on: boolean): void {
