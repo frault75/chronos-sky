@@ -16,6 +16,7 @@ export interface UiActions {
   fly(item: SkyObject | Constellation): void;
   closeCard(): void;
   startFilm(): void;
+  toggleSound(): void;
   /** Leave the opening for the full interface. */
   explore(): void;
 }
@@ -134,6 +135,7 @@ export class Ui {
       : T.sourceReal(catalog.source, integer.format(catalog.count));
 
     for (const b of this.stories) b.addEventListener('click', () => actions.story(b.dataset['story'] as StoryId));
+    $('sound').addEventListener('click', () => actions.toggleSound());
     $('intro-start').addEventListener('click', () => actions.startFilm());
     for (const id of ['intro-skip', 'skip', 'end-explore']) $(id).addEventListener('click', () => actions.explore());
     $('end-share').addEventListener('click', () => void this.share());
@@ -158,6 +160,10 @@ export class Ui {
         actions.story('cinema');
       }
     });
+  }
+
+  setSound(on: boolean): void {
+    $('sound').setAttribute('aria-pressed', String(on));
   }
 
   setPlaying(playing: boolean): void {

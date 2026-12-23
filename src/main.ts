@@ -1,3 +1,4 @@
+import { Sound } from './audio.ts';
 import { Camera, SKY_DISTANCE } from './camera.ts';
 import { loadCatalog } from './data.ts';
 import type { Catalog, Constellation, SkyObject } from './data.ts';
@@ -35,6 +36,7 @@ function start(catalog: Catalog): void {
   const canvas = document.getElementById('sky') as HTMLCanvasElement;
   const renderer = new Renderer(canvas, catalog.scene);
   const perf = new PerfMonitor();
+  const sound = new Sound();
   const byId = new Map(catalog.objects.map((o) => [o.id, o]));
   const sun = byId.get('sun')!, proxima = byId.get('proxima')!;
   const camera = new Camera(sun);
@@ -132,8 +134,14 @@ function start(catalog: Catalog): void {
     if (on && !playing && sweepLength === 0) sweep(time < 3 ? time + 4 : time, 40);
   };
 
+  const setSound = (on: boolean, remember: boolean): void => {
+    sound.set(on, remember);
+    ui.setSound(on);
+  };
+
   /** The guided opening: one constellation, three moments, one idea. */
   const startFilm = (): void => {
+    if (!sound.refused) setSound(true, false);
     ui.setScene('film');
     ui.setCaption(T.tonight);
     camera.lift = 0;
@@ -258,6 +266,7 @@ function start(catalog: Catalog): void {
     },
     closeCard,
     startFilm,
+    toggleSound: () => setSound(!sound.on, true),
     explore,
   }, catalog);
 
@@ -278,7 +287,10 @@ function start(catalog: Catalog): void {
 
   window.addEventListener('resize', () => { resizeNeeded = true; });
   // The pixel ratio also changes with browser zoom or a move to another monitor, which resizes too.
-  document.addEventListener('visibilitychange', () => perf.reset());
+  document.addEventListener('visibilitychange', () => {
+    perf.reset();
+    sound.setVisible(!document.hidden);
+  });
 
   const applySize = (): void => {
     resizeNeeded = false;
@@ -314,6 +326,7 @@ function start(catalog: Catalog): void {
 
   let last = performance.now();
   let sinceStats = 1;
+  let sinceSound = 0;
 
   const tick = (now: number): void => {
     requestAnimationFrame(tick);
@@ -353,6 +366,12 @@ function start(catalog: Catalog): void {
 
     if (!cinema) labels.update(camera, time, frame.exposure, names && !guided, names && !guided && frame.lineOpacity > 0);
     ui.showTime(time, ui.scrubbing);
+    sinceSound += dt;
+    if (sinceSound > 0.1) {
+      const travel = Math.log10(1 + 100 * length3(frame.eyeTravel[0]!, frame.eyeTravel[1]!, frame.eyeTravel[2]!));
+      sound.update(time, Math.min(travel, 1), sinceSound);
+      sinceSound = 0;
+    }
     sinceStats += dt;
     if (sinceStats > 0.3) {
       sinceStats = 0;

@@ -77,6 +77,9 @@ result with these limits in mind:
 - Quality adapts to hold 60 fps: below 52 fps it reduces star count and resolution (down to 75%),
   above 58 fps it restores them. It recognises a 30 fps cap, such as iOS Low Power Mode, and keeps
   full quality there.
+- The score is synthesised live with the Web Audio API, with no audio files. Its chords follow the
+  epoch, strings and wind swell with the speed of time, and a low hit marks the break-up. Sound only
+  starts after a click, and the choice is remembered.
 - Bloom runs in `RGBA16F` and falls back to `RGBA8` where that is not supported.
 
 ## Data credit
